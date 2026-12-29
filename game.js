@@ -37,7 +37,7 @@ const stepHazardEl = document.getElementById("step-hazard");
 
 const LEVEL_CONFIG = {
   1: { name: "Training", darkness: 0.72, beamLength: 320, drainRate: 0.6, timeLimit: null },
-  2: { name: "Old Chapel", darkness: 0.9, beamLength: 230, drainRate: 1.8, timeLimit: 90 },
+  2: { name: "Old Chapel", darkness: 0.9, beamLength: 225, drainRate: 1.9, timeLimit: 65 },
   3: { name: "Blood Moon", darkness: 0.94, beamLength: 190, drainRate: 2.4, timeLimit: null },
 };
 
@@ -147,6 +147,23 @@ const swampZones = [
   { x: 195, y: 455, rx: 48, ry: 22 },
 ];
 
+// Additional dangerous terrain activated on Level 2+
+const extraSwamps = [
+  { x: 480, y: 390, rx: 46, ry: 22 },
+  { x: 320, y: 270, rx: 38, ry: 20 },
+];
+
+const extraSlippery = [
+  { x: 615, y: 215, rx: 40, ry: 18 },
+];
+
+// Moving shadow blockers (active on Level 2+)
+const movingBlockers = [
+  { x: 380, y: 200, baseX: 380, baseY: 200, r: 16, axis: "y", range: 85, speed: 1.8, phase: 0 },
+  { x: 585, y: 330, baseX: 585, baseY: 330, r: 16, axis: "x", range: 110, speed: 1.6, phase: 1.5 },
+  { x: 480, y: 120, baseX: 480, baseY: 120, r: 15, axis: "x", range: 95, speed: 2.1, phase: 3.1 },
+];
+
 let lastHazard = null;
 
 const rocks = [
@@ -167,13 +184,20 @@ let worldTime = 0;
 let toastTimer = 0;
 
 // Medicine items placed across the jungle & village (Phase 7)
-const medicines = [
+const baseMedicines = [
   { x: 295, y: 150, name: "Herb Vial", collected: false },
   { x: 645, y: 145, name: "Bandage Kit", collected: false },
   { x: 165, y: 295, name: "Antidote", collected: false },
   { x: 675, y: 405, name: "Healing Tonic", collected: false },
   { x: 480, y: 78, name: "First-Aid Pouch", collected: false },
 ];
+
+const extraMedicinesLevel2 = [
+  { x: 840, y: 215, name: "Chapel Relic", collected: false },
+  { x: 275, y: 410, name: "Elder's Vial", collected: false },
+];
+
+let medicines = [...baseMedicines];
 
 // Safe resting areas that rapidly restore stamina
 const safeAreas = [
@@ -254,6 +278,9 @@ function startGame() {
   player.stamina = player.maxStamina;
   player.flashlightOn = true;
   damageFlash = 0;
+  medicines = selectedLevel >= 2
+    ? [...baseMedicines, ...extraMedicinesLevel2]
+    : [...baseMedicines];
   medicines.forEach((m) => { m.collected = false; });
   staminaItems.forEach((s) => { s.collected = false; });
   wasInSafeArea = false;
@@ -415,6 +442,14 @@ function getTerrainEffect(px, py) {
   for (const s of swampZones) {
     if (inEllipse(px, py, s)) return "swamp";
   }
+  if (selectedLevel >= 2) {
+    for (const s of extraSwamps) {
+      if (inEllipse(px, py, s)) return "swamp";
+    }
+    for (const sl of extraSlippery) {
+      if (inEllipse(px, py, sl)) return "slippery";
+    }
+  }
   for (const sl of slipperyZones) {
     if (inEllipse(px, py, sl)) return "slippery";
   }
@@ -550,6 +585,19 @@ function update(dt) {
   }
 
   worldTime += dt;
+
+  // Update moving shadow blockers on Level 2+
+  if (selectedLevel >= 2) {
+    for (const b of movingBlockers) {
+      const offset = Math.sin(worldTime * b.speed + b.phase) * b.range;
+      b.x = b.axis === "x" ? b.baseX + offset : b.baseX;
+      b.y = b.axis === "y" ? b.baseY + offset : b.baseY;
+      if (Math.hypot(player.x - b.x, player.y - b.y) < player.radius + b.r) {
+        player.health = Math.max(0, player.health - 22 * dt);
+        damageFlash = Math.min(0.55, damageFlash + dt * 2.2);
+      }
+    }
+  }
 
   // Exploration scoring: award points for entering new jungle sectors
   const col = Math.min(EXPLORE_COLS - 1, Math.max(0, Math.floor((player.x / canvas.width) * EXPLORE_COLS)));
@@ -928,7 +976,8 @@ function drawJungleTerrain() {
   }
 
   // Slippery surfaces (slick wet stone sheen)
-  for (const sl of slipperyZones) {
+  const activeSlippery = selectedLevel >= 2 ? [...slipperyZones, ...extraSlippery] : slipperyZones;
+  for (const sl of activeSlippery) {
     ctx.fillStyle = "rgba(110, 145, 165, 0.34)";
     ctx.beginPath();
     ctx.ellipse(sl.x, sl.y, sl.rx, sl.ry, -0.08, 0, Math.PI * 2);
@@ -945,7 +994,8 @@ function drawJungleTerrain() {
   }
 
   // Swamp zones (murky toxic bog with rising bubbles)
-  for (const sw of swampZones) {
+  const activeSwamps = selectedLevel >= 2 ? [...swampZones, ...extraSwamps] : swampZones;
+  for (const sw of activeSwamps) {
     ctx.fillStyle = "#1c2b1a";
     ctx.beginPath();
     ctx.ellipse(sw.x, sw.y, sw.rx + 4, sw.ry + 4, 0.05, 0, Math.PI * 2);
@@ -1111,6 +1161,34 @@ function drawStaminaItems() {
   }
 }
 
+function drawMovingBlockers() {
+  if (selectedLevel < 2) return;
+  for (const b of movingBlockers) {
+    const aura = ctx.createRadialGradient(b.x, b.y, 4, b.x, b.y, b.r + 12);
+    aura.addColorStop(0, "rgba(185, 28, 38, 0.45)");
+    aura.addColorStop(1, "rgba(185, 28, 38, 0)");
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r + 12, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#180d12";
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#b82430";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Glowing eyes
+    ctx.fillStyle = "#ff4a54";
+    ctx.beginPath();
+    ctx.arc(b.x - 5, b.y - 2, 2.5, 0, Math.PI * 2);
+    ctx.arc(b.x + 5, b.y - 2, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 function render() {
   // Base jungle floor
   ctx.fillStyle = "#101812";
@@ -1123,6 +1201,7 @@ function render() {
   drawHouses();
   drawMedicines();
   drawStaminaItems();
+  drawMovingBlockers();
   drawTrees();
 
   // Player character sprite with walking animation
