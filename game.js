@@ -36,8 +36,11 @@ const keys = new Set();
 const player = {
   x: canvas.width / 2,
   y: canvas.height / 2,
+  vx: 0,
+  vy: 0,
   radius: 14,
-  speed: 190,
+  speed: 205,
+  accel: 12,
   health: 100,
   battery: 100,
   flashlightOn: true,
@@ -89,6 +92,10 @@ function startGame() {
   instructionsScreen.classList.add("hidden");
   pauseScreen.classList.add("hidden");
   hud.classList.remove("hidden");
+  player.x = canvas.width / 2;
+  player.y = canvas.height / 2;
+  player.vx = 0;
+  player.vy = 0;
   player.battery = 100;
   player.health = 100;
   player.flashlightOn = true;
@@ -132,6 +139,9 @@ levelButtons.forEach((btn) => {
 
 window.addEventListener("keydown", (e) => {
   const key = e.key.toLowerCase();
+  if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
+    e.preventDefault();
+  }
   keys.add(key);
 
   if (key === "escape" && currentState !== GAME_STATE.MENU) {
@@ -156,6 +166,24 @@ canvas.addEventListener("mousemove", (e) => {
   player.angle = Math.atan2(mouseY - player.y, mouseX - player.x);
 });
 
+function collidesWithVillage(nx, ny, radius) {
+  // Collide with abandoned houses
+  for (const h of houses) {
+    const closestX = Math.max(h.x, Math.min(nx, h.x + h.w));
+    const closestY = Math.max(h.y, Math.min(ny, h.y + h.h));
+    if (Math.hypot(nx - closestX, ny - closestY) < radius) {
+      return true;
+    }
+  }
+  // Collide with tree trunks
+  for (const t of trees) {
+    if (Math.hypot(nx - t.x, ny - t.y) < radius + t.r * 0.55) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function update(dt) {
   let dx = 0;
   let dy = 0;
@@ -165,22 +193,42 @@ function update(dt) {
   if (keys.has("a") || keys.has("arrowleft")) dx -= 1;
   if (keys.has("d") || keys.has("arrowright")) dx += 1;
 
-  player.isMoving = dx !== 0 || dy !== 0;
-
-  if (player.isMoving) {
+  if (dx !== 0 || dy !== 0) {
     const length = Math.hypot(dx, dy);
     dx /= length;
     dy /= length;
-    player.x += dx * player.speed * dt;
-    player.y += dy * player.speed * dt;
-    player.walkTime += dt * 10;
+  }
+
+  // Smooth acceleration & deceleration
+  const targetVx = dx * player.speed;
+  const targetVy = dy * player.speed;
+  const blend = Math.min(1, player.accel * dt);
+  player.vx += (targetVx - player.vx) * blend;
+  player.vy += (targetVy - player.vy) * blend;
+
+  // Separate-axis movement with village obstacle collision
+  const nextX = Math.max(player.radius, Math.min(canvas.width - player.radius, player.x + player.vx * dt));
+  if (!collidesWithVillage(nextX, player.y, player.radius)) {
+    player.x = nextX;
+  } else {
+    player.vx = 0;
+  }
+
+  const nextY = Math.max(player.radius, Math.min(canvas.height - player.radius, player.y + player.vy * dt));
+  if (!collidesWithVillage(player.x, nextY, player.radius)) {
+    player.y = nextY;
+  } else {
+    player.vy = 0;
+  }
+
+  const speedNow = Math.hypot(player.vx, player.vy);
+  player.isMoving = speedNow > 12;
+
+  if (player.isMoving) {
+    player.walkTime += dt * (6 + (speedNow / player.speed) * 5);
   } else {
     player.walkTime += dt * 2.5;
   }
-
-  // Keep player inside canvas bounds
-  player.x = Math.max(player.radius, Math.min(canvas.width - player.radius, player.x));
-  player.y = Math.max(player.radius, Math.min(canvas.height - player.radius, player.y));
 
   // Drain flashlight battery slowly when on (scales with selected level)
   if (player.flashlightOn && player.battery > 0) {
