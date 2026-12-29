@@ -19,6 +19,8 @@ const staminaValue = document.getElementById("stamina-value");
 const staminaFill = document.getElementById("stamina-fill");
 const batteryValue = document.getElementById("battery-value");
 const medicineValue = document.getElementById("medicine-value");
+const scoreValue = document.getElementById("score-value");
+const finalScoreEl = document.getElementById("final-score");
 const toastEl = document.getElementById("toast");
 
 const LEVEL_CONFIG = {
@@ -171,6 +173,17 @@ const staminaItems = [
 ];
 
 let wasInSafeArea = false;
+let score = 0;
+const visitedSectors = new Set();
+const EXPLORE_COLS = 6;
+const EXPLORE_ROWS = 4;
+let halfExploredBonus = false;
+let fullExploredBonus = false;
+
+function addScore(points) {
+  score += points;
+  scoreValue.textContent = score;
+}
 
 function showToast(message) {
   toastEl.textContent = message;
@@ -203,6 +216,11 @@ function startGame() {
   staminaItems.forEach((s) => { s.collected = false; });
   wasInSafeArea = false;
   lastHazard = null;
+  score = 0;
+  scoreValue.textContent = "0";
+  visitedSectors.clear();
+  halfExploredBonus = false;
+  fullExploredBonus = false;
   updateMedicineHUD();
   toastTimer = 0;
   toastEl.classList.add("hidden");
@@ -467,18 +485,39 @@ function update(dt) {
 
   worldTime += dt;
 
+  // Exploration scoring: award points for entering new jungle sectors
+  const col = Math.min(EXPLORE_COLS - 1, Math.max(0, Math.floor((player.x / canvas.width) * EXPLORE_COLS)));
+  const row = Math.min(EXPLORE_ROWS - 1, Math.max(0, Math.floor((player.y / canvas.height) * EXPLORE_ROWS)));
+  const sectorKey = `${col},${row}`;
+  if (!visitedSectors.has(sectorKey)) {
+    visitedSectors.add(sectorKey);
+    addScore(25);
+    const totalSectors = EXPLORE_COLS * EXPLORE_ROWS;
+    if (!halfExploredBonus && visitedSectors.size >= Math.ceil(totalSectors / 2)) {
+      halfExploredBonus = true;
+      addScore(150);
+      showToast("Objective: Explored 50% of the village! +150 Score");
+    } else if (!fullExploredBonus && visitedSectors.size === totalSectors) {
+      fullExploredBonus = true;
+      addScore(300);
+      showToast("Objective: Fully explored the village! +300 Score");
+    }
+  }
+
   // Check proximity medicine collection
   for (const med of medicines) {
     if (med.collected) continue;
     if (Math.hypot(player.x - med.x, player.y - med.y) < player.radius + 18) {
       med.collected = true;
       player.health = Math.min(100, player.health + 20);
+      addScore(100);
       const count = medicines.filter((m) => m.collected).length;
       updateMedicineHUD();
       if (count === medicines.length) {
-        showToast(`Collected ${med.name}! All medicine found (${count}/${medicines.length})!`);
+        addScore(500);
+        showToast(`All medicine found! +600 Score bonus!`);
       } else {
-        showToast(`Collected ${med.name}! (${count}/${medicines.length})`);
+        showToast(`Collected ${med.name}! +100 Score (${count}/${medicines.length})`);
       }
     }
   }
@@ -489,7 +528,8 @@ function update(dt) {
     if (Math.hypot(player.x - item.x, player.y - item.y) < player.radius + 18) {
       item.collected = true;
       player.stamina = Math.min(player.maxStamina, player.stamina + item.amount);
-      showToast(`Collected ${item.name}! +${item.amount} Stamina`);
+      addScore(40);
+      showToast(`Collected ${item.name}! +${item.amount} Stamina, +40 Score`);
     }
   }
 
@@ -522,6 +562,7 @@ function update(dt) {
 
   if (player.health <= 0 && currentState === GAME_STATE.PLAYING) {
     currentState = GAME_STATE.GAME_OVER;
+    finalScoreEl.textContent = score;
     gameOverScreen.classList.remove("hidden");
   }
 }
