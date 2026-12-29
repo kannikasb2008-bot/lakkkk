@@ -13,6 +13,8 @@ const levelButtons = document.querySelectorAll(".level-btn");
 const levelValue = document.getElementById("level-value");
 const healthValue = document.getElementById("health-value");
 const batteryValue = document.getElementById("battery-value");
+const medicineValue = document.getElementById("medicine-value");
+const toastEl = document.getElementById("toast");
 
 const LEVEL_CONFIG = {
   1: { name: "Crossroads", darkness: 0.84, beamLength: 270, drainRate: 1.2 },
@@ -120,6 +122,27 @@ const rocks = [
 const waterPond = { x: 370, y: 420, rx: 56, ry: 30 };
 
 let worldTime = 0;
+let toastTimer = 0;
+
+// Medicine items placed across the jungle & village (Phase 7)
+const medicines = [
+  { x: 295, y: 150, name: "Herb Vial", collected: false },
+  { x: 645, y: 145, name: "Bandage Kit", collected: false },
+  { x: 165, y: 295, name: "Antidote", collected: false },
+  { x: 675, y: 405, name: "Healing Tonic", collected: false },
+  { x: 480, y: 78, name: "First-Aid Pouch", collected: false },
+];
+
+function showToast(message) {
+  toastEl.textContent = message;
+  toastEl.classList.remove("hidden");
+  toastTimer = 2.6;
+}
+
+function updateMedicineHUD() {
+  const collected = medicines.filter((m) => m.collected).length;
+  medicineValue.textContent = `${collected}/${medicines.length}`;
+}
 
 function startGame() {
   currentState = GAME_STATE.PLAYING;
@@ -134,6 +157,10 @@ function startGame() {
   player.battery = 100;
   player.health = 100;
   player.flashlightOn = true;
+  medicines.forEach((m) => { m.collected = false; });
+  updateMedicineHUD();
+  toastTimer = 0;
+  toastEl.classList.add("hidden");
   levelValue.textContent = `${selectedLevel} - ${LEVEL_CONFIG[selectedLevel].name}`;
   lastTime = performance.now();
   requestAnimationFrame(gameLoop);
@@ -275,6 +302,30 @@ function update(dt) {
   }
 
   worldTime += dt;
+
+  // Check proximity medicine collection
+  for (const med of medicines) {
+    if (med.collected) continue;
+    if (Math.hypot(player.x - med.x, player.y - med.y) < player.radius + 18) {
+      med.collected = true;
+      player.health = Math.min(100, player.health + 20);
+      const count = medicines.filter((m) => m.collected).length;
+      updateMedicineHUD();
+      if (count === medicines.length) {
+        showToast(`Collected ${med.name}! All medicine found (${count}/${medicines.length})!`);
+      } else {
+        showToast(`Collected ${med.name}! (${count}/${medicines.length})`);
+      }
+    }
+  }
+
+  // Update toast timer
+  if (toastTimer > 0) {
+    toastTimer -= dt;
+    if (toastTimer <= 0) {
+      toastEl.classList.add("hidden");
+    }
+  }
 
   // Drift fog particles across the village
   for (const fog of fogParticles) {
@@ -613,6 +664,35 @@ function drawJungleTerrain() {
   }
 }
 
+function drawMedicines() {
+  const pulse = 0.5 + 0.5 * Math.sin(worldTime * 4.5);
+
+  for (const med of medicines) {
+    if (med.collected) continue;
+
+    // Subtle pulsing green glow aura
+    const aura = ctx.createRadialGradient(med.x, med.y, 2, med.x, med.y, 22 + pulse * 6);
+    aura.addColorStop(0, "rgba(85, 220, 125, 0.35)");
+    aura.addColorStop(1, "rgba(85, 220, 125, 0)");
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(med.x, med.y, 22 + pulse * 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Medicine box sprite
+    ctx.fillStyle = "#e8e4dc";
+    ctx.fillRect(med.x - 9, med.y - 7, 18, 14);
+    ctx.strokeStyle = "#36453a";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(med.x - 9, med.y - 7, 18, 14);
+
+    // Red cross icon
+    ctx.fillStyle = "#b8222a";
+    ctx.fillRect(med.x - 2, med.y - 5, 4, 10);
+    ctx.fillRect(med.x - 5, med.y - 2, 10, 4);
+  }
+}
+
 function render() {
   // Base jungle floor
   ctx.fillStyle = "#101812";
@@ -622,6 +702,7 @@ function render() {
   drawRoads();
   drawFences();
   drawHouses();
+  drawMedicines();
   drawTrees();
 
   // Player character sprite with walking animation

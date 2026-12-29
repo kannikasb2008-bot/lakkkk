@@ -272,6 +272,23 @@ button:active {
   color: #f0dfd9;
 }
 
+.toast {
+  position: absolute;
+  bottom: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 9px 18px;
+  background: rgba(14, 24, 18, 0.9);
+  border: 1px solid #3c8c58;
+  border-radius: 5px;
+  color: #d9f5e1;
+  font-size: 14px;
+  letter-spacing: 0.4px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.75);
+  pointer-events: none;
+  z-index: 5;
+}
+
 .hidden {
   display: none !important;
 }
