@@ -11,15 +11,46 @@
     <canvas id="gameCanvas" width="960" height="540"></canvas>
 
     <div id="hud" class="hidden">
+      <div class="hud-item">Level: <span id="level-value">1</span></div>
       <div class="hud-item">Health: <span id="health-value">100</span>%</div>
       <div class="hud-item">Flashlight: <span id="battery-value">100</span>%</div>
     </div>
 
-    <div id="start-screen" class="overlay">
-      <h1>CURSED VILLAGE</h1>
-      <p class="subtitle">Phase 1: Project Setup</p>
-      <p class="controls">Move: <strong>WASD</strong> or <strong>Arrow Keys</strong> &bull; Flashlight: <strong>F</strong> &bull; Pause: <strong>ESC</strong></p>
-      <button id="start-btn">Enter the Village</button>
+    <div id="start-screen" class="overlay menu-bg">
+      <div class="moon-glow" aria-hidden="true"></div>
+      <div class="menu-panel">
+        <p class="eyebrow">A 2D Horror Adventure</p>
+        <h1 class="horror-title">CURSED VILLAGE</h1>
+        <p class="tagline">Follow the light. Do not stray into the fog.</p>
+
+        <div class="level-select" role="group" aria-label="Level Selection">
+          <span class="section-label">Select Level</span>
+          <div class="level-buttons">
+            <button class="level-btn active" data-level="1">1. Crossroads</button>
+            <button class="level-btn" data-level="2">2. Old Chapel</button>
+            <button class="level-btn" data-level="3">3. Blood Moon</button>
+          </div>
+        </div>
+
+        <div class="menu-actions">
+          <button id="start-btn" class="primary-btn">Start Game</button>
+          <button id="instructions-btn" class="secondary-btn">Instructions</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="instructions-screen" class="overlay menu-bg hidden">
+      <div class="menu-panel instructions-panel">
+        <h2>INSTRUCTIONS</h2>
+        <ul class="instructions-list">
+          <li><strong>Move:</strong> Use <code>WASD</code> or <code>Arrow Keys</code> to explore the village.</li>
+          <li><strong>Aim Flashlight:</strong> Move the mouse to point your light beam.</li>
+          <li><strong>Toggle Flashlight:</strong> Press <code>F</code> to save battery in the dark.</li>
+          <li><strong>Pause:</strong> Press <code>ESC</code> anytime to pause or resume.</li>
+          <li><strong>Survive:</strong> Choose higher levels for thicker fog and deeper darkness.</li>
+        </ul>
+        <button id="back-btn" class="secondary-btn">Back to Menu</button>
+      </div>
     </div>
 
     <div id="pause-screen" class="overlay hidden">

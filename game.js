@@ -2,12 +2,25 @@ const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
 const startScreen = document.getElementById("start-screen");
+const instructionsScreen = document.getElementById("instructions-screen");
 const pauseScreen = document.getElementById("pause-screen");
 const hud = document.getElementById("hud");
 const startBtn = document.getElementById("start-btn");
+const instructionsBtn = document.getElementById("instructions-btn");
+const backBtn = document.getElementById("back-btn");
 const resumeBtn = document.getElementById("resume-btn");
+const levelButtons = document.querySelectorAll(".level-btn");
+const levelValue = document.getElementById("level-value");
 const healthValue = document.getElementById("health-value");
 const batteryValue = document.getElementById("battery-value");
+
+const LEVEL_CONFIG = {
+  1: { name: "Crossroads", darkness: 0.84, beamLength: 270, drainRate: 1.2 },
+  2: { name: "Old Chapel", darkness: 0.9, beamLength: 230, drainRate: 1.8 },
+  3: { name: "Blood Moon", darkness: 0.94, beamLength: 190, drainRate: 2.4 },
+};
+
+let selectedLevel = 1;
 
 const GAME_STATE = {
   MENU: "menu",
@@ -71,8 +84,13 @@ const fogParticles = Array.from({ length: 18 }, (_, i) => ({
 function startGame() {
   currentState = GAME_STATE.PLAYING;
   startScreen.classList.add("hidden");
+  instructionsScreen.classList.add("hidden");
   pauseScreen.classList.add("hidden");
   hud.classList.remove("hidden");
+  player.battery = 100;
+  player.health = 100;
+  player.flashlightOn = true;
+  levelValue.textContent = `${selectedLevel} - ${LEVEL_CONFIG[selectedLevel].name}`;
   lastTime = performance.now();
   requestAnimationFrame(gameLoop);
 }
@@ -91,6 +109,24 @@ function togglePause() {
 
 startBtn.addEventListener("click", startGame);
 resumeBtn.addEventListener("click", togglePause);
+
+instructionsBtn.addEventListener("click", () => {
+  startScreen.classList.add("hidden");
+  instructionsScreen.classList.remove("hidden");
+});
+
+backBtn.addEventListener("click", () => {
+  instructionsScreen.classList.add("hidden");
+  startScreen.classList.remove("hidden");
+});
+
+levelButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    levelButtons.forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    selectedLevel = Number(btn.dataset.level) || 1;
+  });
+});
 
 window.addEventListener("keydown", (e) => {
   const key = e.key.toLowerCase();
@@ -139,9 +175,10 @@ function update(dt) {
   player.x = Math.max(player.radius, Math.min(canvas.width - player.radius, player.x));
   player.y = Math.max(player.radius, Math.min(canvas.height - player.radius, player.y));
 
-  // Drain flashlight battery slowly when on
+  // Drain flashlight battery slowly when on (scales with selected level)
   if (player.flashlightOn && player.battery > 0) {
-    player.battery = Math.max(0, player.battery - 1.5 * dt);
+    const drain = LEVEL_CONFIG[selectedLevel].drainRate;
+    player.battery = Math.max(0, player.battery - drain * dt);
     if (player.battery === 0) {
       player.flashlightOn = false;
     }
@@ -321,13 +358,14 @@ function render() {
   drawFog();
 
   // Darkness & flashlight overlay
+  const cfg = LEVEL_CONFIG[selectedLevel];
   ctx.save();
-  ctx.fillStyle = "rgba(4, 4, 7, 0.86)";
+  ctx.fillStyle = `rgba(4, 4, 7, ${cfg.darkness})`;
   ctx.beginPath();
   ctx.rect(0, 0, canvas.width, canvas.height);
 
   if (player.flashlightOn) {
-    const beamLength = 260;
+    const beamLength = cfg.beamLength;
     const spread = 0.42;
     ctx.moveTo(player.x, player.y);
     ctx.arc(player.x, player.y, beamLength, player.angle - spread, player.angle + spread);
@@ -349,3 +387,6 @@ function gameLoop(timestamp) {
 
   requestAnimationFrame(gameLoop);
 }
+
+// Render the eerie village behind the main menu on initial load
+render();
