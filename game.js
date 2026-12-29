@@ -5,12 +5,14 @@ const startScreen = document.getElementById("start-screen");
 const instructionsScreen = document.getElementById("instructions-screen");
 const pauseScreen = document.getElementById("pause-screen");
 const gameOverScreen = document.getElementById("game-over-screen");
+const winScreen = document.getElementById("win-screen");
 const hud = document.getElementById("hud");
 const startBtn = document.getElementById("start-btn");
 const instructionsBtn = document.getElementById("instructions-btn");
 const backBtn = document.getElementById("back-btn");
 const resumeBtn = document.getElementById("resume-btn");
 const retryBtn = document.getElementById("retry-btn");
+const playAgainBtn = document.getElementById("play-again-btn");
 const levelButtons = document.querySelectorAll(".level-btn");
 const levelValue = document.getElementById("level-value");
 const healthValue = document.getElementById("health-value");
@@ -20,22 +22,29 @@ const staminaFill = document.getElementById("stamina-fill");
 const batteryValue = document.getElementById("battery-value");
 const medicineValue = document.getElementById("medicine-value");
 const scoreValue = document.getElementById("score-value");
+const timerHud = document.getElementById("timer-hud");
+const timerValue = document.getElementById("timer-value");
 const finalScoreEl = document.getElementById("final-score");
+const gameOverReasonEl = document.getElementById("gameover-reason");
+const winScoreEl = document.getElementById("win-score");
+const winReasonEl = document.getElementById("win-reason");
 const toastEl = document.getElementById("toast");
 
 const LEVEL_CONFIG = {
-  1: { name: "Crossroads", darkness: 0.84, beamLength: 270, drainRate: 1.2 },
-  2: { name: "Old Chapel", darkness: 0.9, beamLength: 230, drainRate: 1.8 },
-  3: { name: "Blood Moon", darkness: 0.94, beamLength: 190, drainRate: 2.4 },
+  1: { name: "Crossroads", darkness: 0.84, beamLength: 270, drainRate: 1.2, timeLimit: null },
+  2: { name: "Old Chapel", darkness: 0.9, beamLength: 230, drainRate: 1.8, timeLimit: 90 },
+  3: { name: "Blood Moon", darkness: 0.94, beamLength: 190, drainRate: 2.4, timeLimit: null },
 };
 
 let selectedLevel = 1;
+let timeLeft = null;
 
 const GAME_STATE = {
   MENU: "menu",
   PLAYING: "playing",
   PAUSED: "paused",
   GAME_OVER: "gameover",
+  WIN: "win",
 };
 
 let damageFlash = 0;
@@ -196,12 +205,20 @@ function updateMedicineHUD() {
   medicineValue.textContent = `${collected}/${medicines.length}`;
 }
 
+function formatTime(seconds) {
+  const s = Math.max(0, Math.ceil(seconds));
+  const mins = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+}
+
 function startGame() {
   currentState = GAME_STATE.PLAYING;
   startScreen.classList.add("hidden");
   instructionsScreen.classList.add("hidden");
   pauseScreen.classList.add("hidden");
   gameOverScreen.classList.add("hidden");
+  winScreen.classList.add("hidden");
   hud.classList.remove("hidden");
   player.x = canvas.width / 2;
   player.y = canvas.height / 2;
@@ -224,7 +241,16 @@ function startGame() {
   updateMedicineHUD();
   toastTimer = 0;
   toastEl.classList.add("hidden");
-  levelValue.textContent = `${selectedLevel} - ${LEVEL_CONFIG[selectedLevel].name}`;
+  const cfg = LEVEL_CONFIG[selectedLevel];
+  levelValue.textContent = `${selectedLevel} - ${cfg.name}`;
+  timeLeft = cfg.timeLimit;
+  if (timeLeft !== null) {
+    timerHud.classList.remove("hidden");
+    timerHud.classList.remove("timer-low");
+    timerValue.textContent = formatTime(timeLeft);
+  } else {
+    timerHud.classList.add("hidden");
+  }
   lastTime = performance.now();
   requestAnimationFrame(gameLoop);
 }
@@ -244,6 +270,7 @@ function togglePause() {
 startBtn.addEventListener("click", startGame);
 resumeBtn.addEventListener("click", togglePause);
 retryBtn.addEventListener("click", startGame);
+playAgainBtn.addEventListener("click", startGame);
 
 instructionsBtn.addEventListener("click", () => {
   startScreen.classList.add("hidden");
@@ -515,7 +542,15 @@ function update(dt) {
       updateMedicineHUD();
       if (count === medicines.length) {
         addScore(500);
-        showToast(`All medicine found! +600 Score bonus!`);
+        const timeBonus = timeLeft !== null ? Math.ceil(timeLeft) * 5 : 0;
+        if (timeBonus > 0) addScore(timeBonus);
+        winScoreEl.textContent = score;
+        winReasonEl.textContent = timeLeft !== null
+          ? `Escaped with ${formatTime(timeLeft)} left! (+${timeBonus} time bonus)`
+          : "You collected all the medicine and survived the curse.";
+        currentState = GAME_STATE.WIN;
+        winScreen.classList.remove("hidden");
+        return;
       } else {
         showToast(`Collected ${med.name}! +100 Score (${count}/${medicines.length})`);
       }
@@ -560,8 +595,23 @@ function update(dt) {
   staminaFill.classList.toggle("low", staminaPct < 25);
   batteryValue.textContent = Math.ceil(player.battery);
 
+  // Level 2 countdown timer
+  if (timeLeft !== null) {
+    timeLeft = Math.max(0, timeLeft - dt);
+    timerValue.textContent = formatTime(timeLeft);
+    timerHud.classList.toggle("timer-low", timeLeft <= 15);
+    if (timeLeft <= 0 && currentState === GAME_STATE.PLAYING) {
+      currentState = GAME_STATE.GAME_OVER;
+      gameOverReasonEl.textContent = "Time ran out before you could escape!";
+      finalScoreEl.textContent = score;
+      gameOverScreen.classList.remove("hidden");
+      return;
+    }
+  }
+
   if (player.health <= 0 && currentState === GAME_STATE.PLAYING) {
     currentState = GAME_STATE.GAME_OVER;
+    gameOverReasonEl.textContent = "The cursed village claimed another soul.";
     finalScoreEl.textContent = score;
     gameOverScreen.classList.remove("hidden");
   }

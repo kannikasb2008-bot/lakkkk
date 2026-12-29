@@ -25,6 +25,7 @@
       <div class="hud-item">Flashlight: <span id="battery-value">100</span>%</div>
       <div class="hud-item">Medicine: <span id="medicine-value">0/5</span></div>
       <div class="hud-item">Score: <span id="score-value">0</span></div>
+      <div id="timer-hud" class="hud-item hidden">Time: <span id="timer-value">01:30</span></div>
     </div>
 
     <div id="toast" class="toast hidden"></div>
@@ -74,9 +75,18 @@
     <div id="game-over-screen" class="overlay menu-bg hidden">
       <div class="menu-panel">
         <h2 class="gameover-title">YOU PERISHED</h2>
-        <p class="tagline">The cursed village claimed another soul.</p>
+        <p id="gameover-reason" class="tagline">The cursed village claimed another soul.</p>
         <p class="controls">Final Score: <strong id="final-score">0</strong></p>
         <button id="retry-btn" class="primary-btn">Try Again</button>
+      </div>
+    </div>
+
+    <div id="win-screen" class="overlay menu-bg hidden">
+      <div class="menu-panel">
+        <h2 class="win-title">ESCAPED!</h2>
+        <p id="win-reason" class="tagline">You collected all the medicine and survived the curse.</p>
+        <p class="controls">Final Score: <strong id="win-score">0</strong></p>
+        <button id="play-again-btn" class="primary-btn">Play Again</button>
       </div>
     </div>
   </div>
