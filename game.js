@@ -13,6 +13,12 @@ const backBtn = document.getElementById("back-btn");
 const resumeBtn = document.getElementById("resume-btn");
 const retryBtn = document.getElementById("retry-btn");
 const playAgainBtn = document.getElementById("play-again-btn");
+const gameOverL1Btn = document.getElementById("gameover-l1-btn");
+const gameOverL2Btn = document.getElementById("gameover-l2-btn");
+const gameOverMenuBtn = document.getElementById("gameover-menu-btn");
+const winL1Btn = document.getElementById("win-l1-btn");
+const winL2Btn = document.getElementById("win-l2-btn");
+const winMenuBtn = document.getElementById("win-menu-btn");
 const levelButtons = document.querySelectorAll(".level-btn");
 const levelValue = document.getElementById("level-value");
 const healthValue = document.getElementById("health-value");
@@ -425,10 +431,35 @@ function togglePause() {
   }
 }
 
+function returnToMenu() {
+  currentState = GAME_STATE.MENU;
+  pauseScreen.classList.add("hidden");
+  gameOverScreen.classList.add("hidden");
+  winScreen.classList.add("hidden");
+  trainingBanner.classList.add("hidden");
+  hud.classList.add("hidden");
+  startScreen.classList.remove("hidden");
+  render();
+}
+
+function startLevel(level) {
+  selectedLevel = level;
+  levelButtons.forEach((b) => {
+    b.classList.toggle("active", Number(b.dataset.level) === level);
+  });
+  startGame();
+}
+
 startBtn.addEventListener("click", startGame);
 resumeBtn.addEventListener("click", togglePause);
 retryBtn.addEventListener("click", startGame);
 playAgainBtn.addEventListener("click", startGame);
+gameOverL1Btn.addEventListener("click", () => startLevel(1));
+gameOverL2Btn.addEventListener("click", () => startLevel(2));
+gameOverMenuBtn.addEventListener("click", returnToMenu);
+winL1Btn.addEventListener("click", () => startLevel(1));
+winL2Btn.addEventListener("click", () => startLevel(2));
+winMenuBtn.addEventListener("click", returnToMenu);
 muteBtn.addEventListener("click", () => {
   isMuted = !isMuted;
   muteBtn.textContent = isMuted ? "SFX: OFF" : "SFX: ON";
