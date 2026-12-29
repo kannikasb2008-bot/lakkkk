@@ -24,6 +24,7 @@ const medicineValue = document.getElementById("medicine-value");
 const scoreValue = document.getElementById("score-value");
 const timerHud = document.getElementById("timer-hud");
 const timerValue = document.getElementById("timer-value");
+const muteBtn = document.getElementById("mute-btn");
 const finalScoreEl = document.getElementById("final-score");
 const gameOverReasonEl = document.getElementById("gameover-reason");
 const winScoreEl = document.getElementById("win-score");
@@ -45,6 +46,96 @@ let trainingProgress = { moved: false, sprinted: false, medicine: false, hazard:
 
 let selectedLevel = 1;
 let timeLeft = null;
+let audioCtx = null;
+let ambienceGain = null;
+let isMuted = false;
+let lastDamageSound = 0;
+
+function initAudio() {
+  if (audioCtx) {
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    return;
+  }
+  const AudioContext = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContext) return;
+  audioCtx = new AudioContext();
+
+  // Gentle jungle night wind ambience using filtered white noise
+  const bufferSize = audioCtx.sampleRate * 2;
+  const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+  const data = noiseBuffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) {
+    data[i] = Math.random() * 2 - 1;
+  }
+  const noise = audioCtx.createBufferSource();
+  noise.buffer = noiseBuffer;
+  noise.loop = true;
+
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = "lowpass";
+  filter.frequency.value = 320;
+
+  ambienceGain = audioCtx.createGain();
+  ambienceGain.gain.value = isMuted ? 0 : 0.04;
+
+  noise.connect(filter);
+  filter.connect(ambienceGain);
+  ambienceGain.connect(audioCtx.destination);
+  noise.start();
+}
+
+function playSound(type) {
+  if (isMuted || !audioCtx) return;
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  if (type === "pickup") {
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(880, now + 0.14);
+    gain.gain.setValueAtTime(0.08, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    osc.start(now);
+    osc.stop(now + 0.23);
+  } else if (type === "damage") {
+    if (worldTime - lastDamageSound < 0.45) return;
+    lastDamageSound = worldTime;
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.exponentialRampToValueAtTime(70, now + 0.16);
+    gain.gain.setValueAtTime(0.06, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    osc.start(now);
+    osc.stop(now + 0.19);
+  } else if (type === "click") {
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(420, now);
+    gain.gain.setValueAtTime(0.04, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+    osc.start(now);
+    osc.stop(now + 0.07);
+  } else if (type === "win") {
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(392, now);
+    osc.frequency.setValueAtTime(523, now + 0.12);
+    osc.frequency.setValueAtTime(659, now + 0.24);
+    gain.gain.setValueAtTime(0.09, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+    osc.start(now);
+    osc.stop(now + 0.56);
+  } else if (type === "lose") {
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(220, now);
+    osc.frequency.exponentialRampToValueAtTime(90, now + 0.45);
+    gain.gain.setValueAtTime(0.08, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+    osc.start(now);
+    osc.stop(now + 0.52);
+  }
+}
 
 const GAME_STATE = {
   MENU: "menu",
@@ -273,6 +364,8 @@ function formatTime(seconds) {
 }
 
 function startGame() {
+  initAudio();
+  playSound("click");
   currentState = GAME_STATE.PLAYING;
   startScreen.classList.add("hidden");
   instructionsScreen.classList.add("hidden");
@@ -307,13 +400,9 @@ function startGame() {
   const cfg = LEVEL_CONFIG[selectedLevel];
   levelValue.textContent = `${selectedLevel} - ${cfg.name}`;
   timeLeft = cfg.timeLimit;
-  if (timeLeft !== null) {
-    timerHud.classList.remove("hidden");
-    timerHud.classList.remove("timer-low");
-    timerValue.textContent = formatTime(timeLeft);
-  } else {
-    timerHud.classList.add("hidden");
-  }
+  timerHud.classList.remove("hidden");
+  timerHud.classList.remove("timer-low");
+  timerValue.textContent = timeLeft !== null ? formatTime(timeLeft) : "∞";
   trainingProgress = { moved: false, sprinted: false, medicine: false, hazard: false };
   updateTrainingUI();
   trainingBanner.classList.toggle("hidden", selectedLevel !== 1);
@@ -340,6 +429,13 @@ startBtn.addEventListener("click", startGame);
 resumeBtn.addEventListener("click", togglePause);
 retryBtn.addEventListener("click", startGame);
 playAgainBtn.addEventListener("click", startGame);
+muteBtn.addEventListener("click", () => {
+  isMuted = !isMuted;
+  muteBtn.textContent = isMuted ? "SFX: OFF" : "SFX: ON";
+  if (ambienceGain) {
+    ambienceGain.gain.value = isMuted ? 0 : 0.04;
+  }
+});
 
 instructionsBtn.addEventListener("click", () => {
   startScreen.classList.add("hidden");
@@ -373,6 +469,7 @@ window.addEventListener("keydown", (e) => {
   if (key === "f" && currentState === GAME_STATE.PLAYING) {
     if (player.battery > 0) {
       player.flashlightOn = !player.flashlightOn;
+      playSound("click");
     }
   }
 });
@@ -669,11 +766,13 @@ function update(dt) {
       med.collected = true;
       player.health = Math.min(100, player.health + 20);
       addScore(100);
+      playSound("pickup");
       const count = medicines.filter((m) => m.collected).length;
       updateMedicineHUD();
       completeTrainingStep("medicine", "Nice! Medicine restores health & awards +100 Score.");
       if (count === medicines.length) {
         addScore(500);
+        playSound("win");
         const timeBonus = timeLeft !== null ? Math.ceil(timeLeft) * 5 : 0;
         if (timeBonus > 0) addScore(timeBonus);
         winScoreEl.textContent = score;
@@ -696,6 +795,7 @@ function update(dt) {
       item.collected = true;
       player.stamina = Math.min(player.maxStamina, player.stamina + item.amount);
       addScore(40);
+      playSound("pickup");
       showToast(`Collected ${item.name}! +${item.amount} Stamina, +40 Score`);
     }
   }
@@ -734,6 +834,7 @@ function update(dt) {
     timerHud.classList.toggle("timer-low", timeLeft <= 15);
     if (timeLeft <= 0 && currentState === GAME_STATE.PLAYING) {
       currentState = GAME_STATE.GAME_OVER;
+      playSound("lose");
       gameOverReasonEl.textContent = "Time ran out before you could escape!";
       finalScoreEl.textContent = score;
       gameOverScreen.classList.remove("hidden");
@@ -743,6 +844,7 @@ function update(dt) {
 
   if (player.health <= 0 && currentState === GAME_STATE.PLAYING) {
     currentState = GAME_STATE.GAME_OVER;
+    playSound("lose");
     gameOverReasonEl.textContent = "The cursed village claimed another soul.";
     finalScoreEl.textContent = score;
     gameOverScreen.classList.remove("hidden");
