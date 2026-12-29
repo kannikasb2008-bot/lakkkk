@@ -265,6 +265,15 @@ canvas.addEventListener("mousemove", (e) => {
   player.angle = Math.atan2(mouseY - player.y, mouseX - player.x);
 });
 
+function distanceToSegment(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+
 function collidesWithVillage(nx, ny, radius) {
   // Collide with abandoned houses
   for (const h of houses) {
@@ -278,6 +287,34 @@ function collidesWithVillage(nx, ny, radius) {
   for (const t of trees) {
     if (Math.hypot(nx - t.x, ny - t.y) < radius + t.r * 0.55) {
       return true;
+    }
+  }
+  // Collide with rocks & boulders
+  for (const r of rocks) {
+    if (Math.hypot(nx - r.x, ny - r.y) < radius + r.r * 0.85) {
+      return true;
+    }
+  }
+  // Collide with water pond boundary
+  const wx = (nx - waterPond.x) / (waterPond.rx + radius * 0.6);
+  const wy = (ny - waterPond.y) / (waterPond.ry + radius * 0.6);
+  if (wx * wx + wy * wy < 1) {
+    return true;
+  }
+  // Collide with intact fence rails
+  for (const f of fences) {
+    const posts = 5;
+    const stepX = (f.x2 - f.x1) / (posts - 1);
+    const stepY = (f.y2 - f.y1) / (posts - 1);
+    for (let i = 0; i < posts - 1; i++) {
+      if (i === f.brokenIndex) continue;
+      const sx1 = f.x1 + stepX * i;
+      const sy1 = f.y1 + stepY * i;
+      const sx2 = f.x1 + stepX * (i + 1);
+      const sy2 = f.y1 + stepY * (i + 1);
+      if (distanceToSegment(nx, ny, sx1, sy1, sx2, sy2) < radius + 3) {
+        return true;
+      }
     }
   }
   return false;
