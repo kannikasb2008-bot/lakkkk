@@ -42,6 +42,8 @@ const player = {
   battery: 100,
   flashlightOn: true,
   angle: 0,
+  isMoving: false,
+  walkTime: 0,
 };
 
 // Village environment data (Phase 2)
@@ -163,12 +165,17 @@ function update(dt) {
   if (keys.has("a") || keys.has("arrowleft")) dx -= 1;
   if (keys.has("d") || keys.has("arrowright")) dx += 1;
 
-  if (dx !== 0 || dy !== 0) {
+  player.isMoving = dx !== 0 || dy !== 0;
+
+  if (player.isMoving) {
     const length = Math.hypot(dx, dy);
     dx /= length;
     dy /= length;
     player.x += dx * player.speed * dt;
     player.y += dy * player.speed * dt;
+    player.walkTime += dt * 10;
+  } else {
+    player.walkTime += dt * 2.5;
   }
 
   // Keep player inside canvas bounds
@@ -332,6 +339,87 @@ function drawFog() {
   }
 }
 
+function drawPlayer() {
+  const stride = player.isMoving ? Math.sin(player.walkTime) * 6 : 0;
+  const bob = player.isMoving ? Math.abs(Math.sin(player.walkTime)) * 1.5 : Math.sin(player.walkTime) * 0.6;
+  const armSwing = player.isMoving ? Math.sin(player.walkTime + Math.PI) * 3 : 0;
+
+  ctx.save();
+  ctx.translate(player.x, player.y);
+
+  // Ground contact shadow
+  ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+  ctx.beginPath();
+  ctx.ellipse(0, 6, 15, 9, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Rotate character toward aim direction
+  ctx.rotate(player.angle);
+  ctx.translate(0, -bob);
+
+  // Animated boots/feet
+  ctx.fillStyle = "#1f1916";
+  ctx.beginPath();
+  ctx.ellipse(stride, -7, 5, 3.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(-stride, 7, 5, 3.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Backpack / satchel
+  ctx.fillStyle = "#4f3a2b";
+  ctx.fillRect(-15, -8, 7, 16);
+  ctx.strokeStyle = "#2b1f16";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(-15, -8, 7, 16);
+
+  // Weathered trench coat shoulders & torso
+  ctx.fillStyle = "#3a403a";
+  ctx.beginPath();
+  ctx.ellipse(-1, 0, 11, 13, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#1f241f";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Left swinging arm
+  ctx.fillStyle = "#323732";
+  ctx.beginPath();
+  ctx.ellipse(2 + armSwing, -12, 6, 3.5, 0.25, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Right arm holding flashlight
+  ctx.fillStyle = "#323732";
+  ctx.beginPath();
+  ctx.ellipse(6, 10, 7, 3.5, -0.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Flashlight prop
+  ctx.fillStyle = "#5c5c63";
+  ctx.fillRect(10, 8, 9, 4);
+  if (player.flashlightOn) {
+    ctx.fillStyle = "#fff1b8";
+    ctx.fillRect(18, 8.5, 2, 3);
+  }
+
+  // Scarf / collar accent (muted crimson)
+  ctx.fillStyle = "#7a1f28";
+  ctx.beginPath();
+  ctx.ellipse(1, 0, 8, 9, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Hooded head / hair
+  ctx.fillStyle = "#d9b99b";
+  ctx.beginPath();
+  ctx.arc(2, 0, 7, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#272220";
+  ctx.beginPath();
+  ctx.arc(-1, 0, 7.5, Math.PI * 0.55, Math.PI * 1.45);
+  ctx.fill();
+
+  ctx.restore();
+}
+
 function render() {
   // Ground
   ctx.fillStyle = "#101412";
@@ -342,17 +430,8 @@ function render() {
   drawHouses();
   drawTrees();
 
-  // Player
-  ctx.save();
-  ctx.translate(player.x, player.y);
-  ctx.rotate(player.angle);
-  ctx.fillStyle = "#c8c2bc";
-  ctx.beginPath();
-  ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#7a1820";
-  ctx.fillRect(6, -3, 10, 6);
-  ctx.restore();
+  // Player character sprite with walking animation
+  drawPlayer();
 
   // Drifting fog
   drawFog();
