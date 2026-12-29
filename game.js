@@ -86,6 +86,41 @@ const fogParticles = Array.from({ length: 18 }, (_, i) => ({
   alpha: 0.04 + (i % 3) * 0.02,
 }));
 
+// Jungle environment terrain data (Phase 6)
+const grassPatches = [
+  { x: 180, y: 205, rx: 65, ry: 22 },
+  { x: 375, y: 120, rx: 52, ry: 34 },
+  { x: 585, y: 125, rx: 58, ry: 30 },
+  { x: 820, y: 205, rx: 60, ry: 24 },
+  { x: 165, y: 325, rx: 58, ry: 20 },
+  { x: 365, y: 410, rx: 55, ry: 36 },
+  { x: 600, y: 425, rx: 64, ry: 32 },
+  { x: 825, y: 325, rx: 54, ry: 22 },
+];
+
+const mudPatches = [
+  { x: 305, y: 215, rx: 34, ry: 16 },
+  { x: 640, y: 318, rx: 42, ry: 18 },
+  { x: 400, y: 350, rx: 28, ry: 14 },
+  { x: 560, y: 200, rx: 30, ry: 13 },
+];
+
+const rocks = [
+  { x: 275, y: 95, r: 12 },
+  { x: 292, y: 103, r: 8 },
+  { x: 635, y: 95, r: 14 },
+  { x: 654, y: 106, r: 9 },
+  { x: 265, y: 440, r: 13 },
+  { x: 284, y: 448, r: 8 },
+  { x: 660, y: 465, r: 11 },
+  { x: 870, y: 165, r: 10 },
+  { x: 85, y: 310, r: 9 },
+];
+
+const waterPond = { x: 370, y: 420, rx: 56, ry: 30 };
+
+let worldTime = 0;
+
 function startGame() {
   currentState = GAME_STATE.PLAYING;
   startScreen.classList.add("hidden");
@@ -238,6 +273,8 @@ function update(dt) {
       player.flashlightOn = false;
     }
   }
+
+  worldTime += dt;
 
   // Drift fog particles across the village
   for (const fog of fogParticles) {
@@ -468,11 +505,120 @@ function drawPlayer() {
   ctx.restore();
 }
 
+function drawJungleTerrain() {
+  // Lush dark jungle grass patches
+  for (const g of grassPatches) {
+    ctx.fillStyle = "#162419";
+    ctx.beginPath();
+    ctx.ellipse(g.x, g.y, g.rx, g.ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Small grass blades inside patch
+    ctx.strokeStyle = "#223b25";
+    ctx.lineWidth = 1.5;
+    for (let i = -2; i <= 2; i++) {
+      const bx = g.x + i * (g.rx * 0.28);
+      const by = g.y + ((i * 7) % 8);
+      ctx.beginPath();
+      ctx.moveTo(bx, by + 4);
+      ctx.lineTo(bx - 2, by - 3);
+      ctx.moveTo(bx, by + 4);
+      ctx.lineTo(bx + 3, by - 4);
+      ctx.stroke();
+    }
+  }
+
+  // Winding forest paths branching off the main village crossroads
+  ctx.strokeStyle = "#241d17";
+  ctx.lineWidth = 22;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(480, 270);
+  ctx.quadraticCurveTo(370, 210, 285, 160);
+  ctx.moveTo(480, 270);
+  ctx.quadraticCurveTo(590, 200, 665, 145);
+  ctx.moveTo(480, 270);
+  ctx.quadraticCurveTo(600, 355, 680, 415);
+  ctx.stroke();
+
+  // Lighter worn center of forest paths
+  ctx.strokeStyle = "#2d241c";
+  ctx.lineWidth = 12;
+  ctx.stroke();
+
+  // Mud patches
+  for (const m of mudPatches) {
+    ctx.fillStyle = "#251a14";
+    ctx.beginPath();
+    ctx.ellipse(m.x, m.y, m.rx, m.ry, 0.15, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#1c130e";
+    ctx.beginPath();
+    ctx.ellipse(m.x - 4, m.y + 2, m.rx * 0.58, m.ry * 0.52, -0.1, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Jungle water pond with shoreline and animated ripples
+  ctx.fillStyle = "#26211c";
+  ctx.beginPath();
+  ctx.ellipse(waterPond.x, waterPond.y, waterPond.rx + 6, waterPond.ry + 5, -0.12, 0, Math.PI * 2);
+  ctx.fill();
+
+  const waterGrad = ctx.createRadialGradient(
+    waterPond.x - 10,
+    waterPond.y - 6,
+    6,
+    waterPond.x,
+    waterPond.y,
+    waterPond.rx
+  );
+  waterGrad.addColorStop(0, "#1f4752");
+  waterGrad.addColorStop(1, "#10272e");
+  ctx.fillStyle = waterGrad;
+  ctx.beginPath();
+  ctx.ellipse(waterPond.x, waterPond.y, waterPond.rx, waterPond.ry, -0.12, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Subtle animated water ripples
+  ctx.strokeStyle = "rgba(130, 195, 205, 0.28)";
+  ctx.lineWidth = 1.2;
+  for (let i = 0; i < 2; i++) {
+    const phase = (worldTime * 0.6 + i * 0.5) % 1;
+    const rx = 10 + phase * 34;
+    const ry = 5 + phase * 18;
+    ctx.globalAlpha = 1 - phase;
+    ctx.beginPath();
+    ctx.ellipse(waterPond.x + (i === 0 ? -8 : 10), waterPond.y + (i === 0 ? 2 : -4), rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  // Mossy rocks & boulders
+  for (const r of rocks) {
+    ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+    ctx.beginPath();
+    ctx.ellipse(r.x + 3, r.y + 4, r.r, r.r * 0.72, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#3b3d3e";
+    ctx.beginPath();
+    ctx.ellipse(r.x, r.y, r.r, r.r * 0.78, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#525756";
+    ctx.beginPath();
+    ctx.ellipse(r.x - r.r * 0.25, r.y - r.r * 0.22, r.r * 0.45, r.r * 0.3, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 function render() {
-  // Ground
-  ctx.fillStyle = "#101412";
+  // Base jungle floor
+  ctx.fillStyle = "#101812";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
+  drawJungleTerrain();
   drawRoads();
   drawFences();
   drawHouses();
