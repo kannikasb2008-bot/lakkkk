@@ -164,6 +164,17 @@ const movingBlockers = [
   { x: 480, y: 120, baseX: 480, baseY: 120, r: 15, axis: "x", range: 95, speed: 2.1, phase: 3.1 },
 ];
 
+// Moving jungle logs & animated thorny vine blockers
+const movingLogs = [
+  { x: 310, y: 270, baseX: 310, baseY: 270, w: 56, h: 18, axis: "y", range: 72, speed: 1.35, phase: 0.4 },
+  { x: 650, y: 200, baseX: 650, baseY: 200, w: 52, h: 16, axis: "x", range: 78, speed: 1.55, phase: 2.0 },
+];
+
+const vineBlockers = [
+  { x: 480, y: 215, w: 68, h: 14, speed: 1.4, phase: 0 },
+  { x: 205, y: 325, w: 58, h: 14, speed: 1.7, phase: 1.8 },
+];
+
 let lastHazard = null;
 
 const rocks = [
@@ -596,6 +607,39 @@ function update(dt) {
         player.health = Math.max(0, player.health - 22 * dt);
         damageFlash = Math.min(0.55, damageFlash + dt * 2.2);
       }
+    }
+  }
+
+  // Update moving jungle logs & collision
+  for (const log of movingLogs) {
+    const offset = Math.sin(worldTime * log.speed + log.phase) * log.range;
+    log.x = log.axis === "x" ? log.baseX + offset : log.baseX;
+    log.y = log.axis === "y" ? log.baseY + offset : log.baseY;
+    const lx = log.x - log.w / 2;
+    const ly = log.y - log.h / 2;
+    const closestX = Math.max(lx, Math.min(player.x, lx + log.w));
+    const closestY = Math.max(ly, Math.min(player.y, ly + log.h));
+    if (Math.hypot(player.x - closestX, player.y - closestY) < player.radius) {
+      const pushX = player.x >= log.x ? 1 : -1;
+      const pushY = player.y >= log.y ? 1 : -1;
+      player.vx = pushX * 95;
+      player.vy = pushY * 95;
+      player.health = Math.max(0, player.health - 15 * dt);
+      damageFlash = Math.min(0.45, damageFlash + dt * 1.8);
+    }
+  }
+
+  // Update animated vine blockers & collision when extended
+  for (const vine of vineBlockers) {
+    vine.extend = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(worldTime * vine.speed + vine.phase));
+    const activeW = vine.w * vine.extend;
+    const vx = vine.x - activeW / 2;
+    const vy = vine.y - vine.h / 2;
+    const closestX = Math.max(vx, Math.min(player.x, vx + activeW));
+    const closestY = Math.max(vy, Math.min(player.y, vy + vine.h));
+    if (vine.extend > 0.45 && Math.hypot(player.x - closestX, player.y - closestY) < player.radius) {
+      player.health = Math.max(0, player.health - 12 * dt);
+      damageFlash = Math.min(0.4, damageFlash + dt * 1.5);
     }
   }
 
@@ -1189,6 +1233,62 @@ function drawMovingBlockers() {
   }
 }
 
+function drawMovingJungleObstacles() {
+  // Rolling wooden logs
+  for (const log of movingLogs) {
+    const lx = log.x - log.w / 2;
+    const ly = log.y - log.h / 2;
+
+    ctx.fillStyle = "rgba(0, 0, 0, 0.4)";
+    ctx.fillRect(lx + 4, ly + 5, log.w, log.h);
+
+    ctx.fillStyle = "#5a3d28";
+    ctx.fillRect(lx, ly, log.w, log.h);
+    ctx.strokeStyle = "#332014";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(lx, ly, log.w, log.h);
+
+    // Bark texture lines
+    ctx.strokeStyle = "#735036";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(lx + 8, ly + 5);
+    ctx.lineTo(lx + log.w - 8, ly + 5);
+    ctx.moveTo(lx + 12, ly + log.h - 5);
+    ctx.lineTo(lx + log.w - 10, ly + log.h - 5);
+    ctx.stroke();
+
+    // End grain circles
+    ctx.fillStyle = "#8a684a";
+    ctx.beginPath();
+    ctx.ellipse(lx + 2, log.y, 4, log.h / 2 - 1, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Animated thorny vine blockers
+  for (const vine of vineBlockers) {
+    const activeW = vine.w * (vine.extend || 0.6);
+    const vx = vine.x - activeW / 2;
+    const vy = vine.y - vine.h / 2;
+
+    ctx.fillStyle = "#264728";
+    ctx.fillRect(vx, vy, activeW, vine.h);
+    ctx.strokeStyle = "#162b17";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(vx, vy, activeW, vine.h);
+
+    // Small crimson-tipped thorns
+    ctx.fillStyle = "#a83232";
+    const spikes = Math.max(2, Math.floor(activeW / 14));
+    for (let i = 0; i < spikes; i++) {
+      const sx = vx + 6 + i * ((activeW - 12) / Math.max(1, spikes - 1));
+      ctx.beginPath();
+      ctx.arc(sx, vine.y, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
 function render() {
   // Base jungle floor
   ctx.fillStyle = "#101812";
@@ -1201,6 +1301,7 @@ function render() {
   drawHouses();
   drawMedicines();
   drawStaminaItems();
+  drawMovingJungleObstacles();
   drawMovingBlockers();
   drawTrees();
 
