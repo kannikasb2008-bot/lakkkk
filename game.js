@@ -12,6 +12,8 @@ const resumeBtn = document.getElementById("resume-btn");
 const levelButtons = document.querySelectorAll(".level-btn");
 const levelValue = document.getElementById("level-value");
 const healthValue = document.getElementById("health-value");
+const staminaValue = document.getElementById("stamina-value");
+const staminaFill = document.getElementById("stamina-fill");
 const batteryValue = document.getElementById("battery-value");
 const medicineValue = document.getElementById("medicine-value");
 const toastEl = document.getElementById("toast");
@@ -42,8 +44,11 @@ const player = {
   vy: 0,
   radius: 14,
   speed: 205,
+  sprintSpeed: 290,
   accel: 12,
   health: 100,
+  stamina: 100,
+  maxStamina: 100,
   battery: 100,
   flashlightOn: true,
   angle: 0,
@@ -156,6 +161,7 @@ function startGame() {
   player.vy = 0;
   player.battery = 100;
   player.health = 100;
+  player.stamina = player.maxStamina;
   player.flashlightOn = true;
   medicines.forEach((m) => { m.collected = false; });
   updateMedicineHUD();
@@ -261,9 +267,12 @@ function update(dt) {
     dy /= length;
   }
 
+  const wantsSprint = keys.has("shift") && (dx !== 0 || dy !== 0) && player.stamina > 1;
+  const moveSpeed = wantsSprint ? player.sprintSpeed : player.speed;
+
   // Smooth acceleration & deceleration
-  const targetVx = dx * player.speed;
-  const targetVy = dy * player.speed;
+  const targetVx = dx * moveSpeed;
+  const targetVy = dy * moveSpeed;
   const blend = Math.min(1, player.accel * dt);
   player.vx += (targetVx - player.vx) * blend;
   player.vy += (targetVy - player.vy) * blend;
@@ -285,6 +294,15 @@ function update(dt) {
 
   const speedNow = Math.hypot(player.vx, player.vy);
   player.isMoving = speedNow > 12;
+
+  // Stamina drain when moving/sprinting, regeneration when resting
+  if (wantsSprint && player.isMoving) {
+    player.stamina = Math.max(0, player.stamina - 24 * dt);
+  } else if (player.isMoving) {
+    player.stamina = Math.max(0, player.stamina - 4 * dt);
+  } else {
+    player.stamina = Math.min(player.maxStamina, player.stamina + 18 * dt);
+  }
 
   if (player.isMoving) {
     player.walkTime += dt * (6 + (speedNow / player.speed) * 5);
@@ -337,6 +355,10 @@ function update(dt) {
   }
 
   healthValue.textContent = Math.ceil(player.health);
+  const staminaPct = Math.ceil(player.stamina);
+  staminaValue.textContent = staminaPct;
+  staminaFill.style.width = `${staminaPct}%`;
+  staminaFill.classList.toggle("low", staminaPct < 25);
   batteryValue.textContent = Math.ceil(player.battery);
 }
 
