@@ -29,12 +29,19 @@ const gameOverReasonEl = document.getElementById("gameover-reason");
 const winScoreEl = document.getElementById("win-score");
 const winReasonEl = document.getElementById("win-reason");
 const toastEl = document.getElementById("toast");
+const trainingBanner = document.getElementById("training-banner");
+const stepMoveEl = document.getElementById("step-move");
+const stepSprintEl = document.getElementById("step-sprint");
+const stepMedicineEl = document.getElementById("step-medicine");
+const stepHazardEl = document.getElementById("step-hazard");
 
 const LEVEL_CONFIG = {
-  1: { name: "Crossroads", darkness: 0.84, beamLength: 270, drainRate: 1.2, timeLimit: null },
+  1: { name: "Training", darkness: 0.72, beamLength: 320, drainRate: 0.6, timeLimit: null },
   2: { name: "Old Chapel", darkness: 0.9, beamLength: 230, drainRate: 1.8, timeLimit: 90 },
   3: { name: "Blood Moon", darkness: 0.94, beamLength: 190, drainRate: 2.4, timeLimit: null },
 };
+
+let trainingProgress = { moved: false, sprinted: false, medicine: false, hazard: false };
 
 let selectedLevel = 1;
 let timeLeft = null;
@@ -205,6 +212,24 @@ function updateMedicineHUD() {
   medicineValue.textContent = `${collected}/${medicines.length}`;
 }
 
+function updateTrainingUI() {
+  const mark = (el, done, label) => {
+    el.textContent = `${done ? "[✓]" : "[ ]"} ${label}`;
+    el.classList.toggle("done", done);
+  };
+  mark(stepMoveEl, trainingProgress.moved, "Move with WASD / Arrow Keys");
+  mark(stepSprintEl, trainingProgress.sprinted, "Sprint with Shift & watch Stamina");
+  mark(stepMedicineEl, trainingProgress.medicine, "Collect a glowing Medicine Kit");
+  mark(stepHazardEl, trainingProgress.hazard, "Spot & avoid Mud / Slippery / Swamp");
+}
+
+function completeTrainingStep(key, message) {
+  if (selectedLevel !== 1 || trainingProgress[key]) return;
+  trainingProgress[key] = true;
+  updateTrainingUI();
+  showToast(message);
+}
+
 function formatTime(seconds) {
   const s = Math.max(0, Math.ceil(seconds));
   const mins = Math.floor(s / 60);
@@ -250,6 +275,12 @@ function startGame() {
     timerValue.textContent = formatTime(timeLeft);
   } else {
     timerHud.classList.add("hidden");
+  }
+  trainingProgress = { moved: false, sprinted: false, medicine: false, hazard: false };
+  updateTrainingUI();
+  trainingBanner.classList.toggle("hidden", selectedLevel !== 1);
+  if (selectedLevel === 1) {
+    showToast("Welcome to Training! No time limit — follow the guide.");
   }
   lastTime = performance.now();
   requestAnimationFrame(gameLoop);
@@ -414,26 +445,32 @@ function update(dt) {
     if (hazard === "mud") showToast("Muddy path — movement slowed!");
     if (hazard === "slippery") showToast("Slippery surface — watch your footing!");
     if (hazard === "swamp") showToast("Swamp zone — sinking & losing health!");
+    if (hazard) {
+      completeTrainingStep("hazard", "Training tip: Avoid dangerous terrain to save health!");
+    }
   }
+
+  // Level 1 (Training) reduces hazard damage to keep learning low-pressure
+  const dmgScale = selectedLevel === 1 ? 0.35 : 1;
 
   let speedMult = 1;
   let activeAccel = player.accel;
   if (hazard === "mud") {
     speedMult = 0.58;
     if (player.isMoving) {
-      player.health = Math.max(0, player.health - 2.5 * dt);
+      player.health = Math.max(0, player.health - 2.5 * dmgScale * dt);
       damageFlash = Math.min(0.28, damageFlash + dt * 0.8);
     }
   } else if (hazard === "slippery") {
     speedMult = 1.08;
     activeAccel = 2.6;
     if (Math.hypot(player.vx, player.vy) > player.speed * 0.9) {
-      player.health = Math.max(0, player.health - 4 * dt);
+      player.health = Math.max(0, player.health - 4 * dmgScale * dt);
       damageFlash = Math.min(0.32, damageFlash + dt);
     }
   } else if (hazard === "swamp") {
     speedMult = 0.45;
-    player.health = Math.max(0, player.health - 9 * dt);
+    player.health = Math.max(0, player.health - 9 * dmgScale * dt);
     damageFlash = Math.min(0.45, damageFlash + dt * 1.6);
     if (player.isMoving) {
       player.stamina = Math.max(0, player.stamina - 10 * dt);
@@ -486,11 +523,13 @@ function update(dt) {
   // Stamina drain when moving/sprinting, rapid recovery in safe areas
   if (wantsSprint && player.isMoving) {
     player.stamina = Math.max(0, player.stamina - 24 * dt);
+    completeTrainingStep("sprint", "Great! Rest in a lantern ring to recover stamina fast.");
   } else if (inSafeArea) {
     const recovery = player.isMoving ? 22 : 42;
     player.stamina = Math.min(player.maxStamina, player.stamina + recovery * dt);
   } else if (player.isMoving) {
     player.stamina = Math.max(0, player.stamina - 4 * dt);
+    completeTrainingStep("moved", "Good! Now try holding Shift to sprint.");
   } else {
     player.stamina = Math.min(player.maxStamina, player.stamina + 18 * dt);
   }
@@ -540,6 +579,7 @@ function update(dt) {
       addScore(100);
       const count = medicines.filter((m) => m.collected).length;
       updateMedicineHUD();
+      completeTrainingStep("medicine", "Nice! Medicine restores health & awards +100 Score.");
       if (count === medicines.length) {
         addScore(500);
         const timeBonus = timeLeft !== null ? Math.ceil(timeLeft) * 5 : 0;
