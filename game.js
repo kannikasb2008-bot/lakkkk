@@ -31,13 +31,42 @@ const player = {
   angle: 0,
 };
 
-// Placeholder village landmarks for Phase 1
-const props = [
-  { x: 180, y: 140, w: 90, h: 70, label: "Abandoned Hut" },
-  { x: 680, y: 120, w: 110, h: 80, label: "Old Chapel" },
-  { x: 220, y: 380, w: 46, h: 46, label: "Well" },
-  { x: 720, y: 370, w: 80, h: 65, label: "Barn" },
+// Village environment data (Phase 2)
+const houses = [
+  { x: 110, y: 80, w: 130, h: 90, roofColor: "#2b2024", wallColor: "#1d191c", boarded: true },
+  { x: 690, y: 75, w: 150, h: 100, roofColor: "#241d22", wallColor: "#181519", boarded: true },
+  { x: 105, y: 350, w: 120, h: 95, roofColor: "#261f21", wallColor: "#191618", boarded: false },
+  { x: 710, y: 355, w: 135, h: 90, roofColor: "#291e22", wallColor: "#1b171a", boarded: true },
 ];
+
+const trees = [
+  { x: 52, y: 65, r: 28 },
+  { x: 48, y: 230, r: 34 },
+  { x: 58, y: 475, r: 30 },
+  { x: 330, y: 58, r: 26 },
+  { x: 580, y: 52, r: 30 },
+  { x: 905, y: 70, r: 32 },
+  { x: 912, y: 250, r: 36 },
+  { x: 898, y: 470, r: 29 },
+  { x: 340, y: 485, r: 27 },
+  { x: 590, y: 490, r: 31 },
+];
+
+const fences = [
+  { x1: 245, y1: 175, x2: 330, y2: 175, brokenIndex: 2 },
+  { x1: 600, y1: 180, x2: 685, y2: 180, brokenIndex: 1 },
+  { x1: 230, y1: 345, x2: 320, y2: 345, brokenIndex: 3 },
+  { x1: 615, y1: 350, x2: 705, y2: 350, brokenIndex: 1 },
+];
+
+const fogParticles = Array.from({ length: 18 }, (_, i) => ({
+  x: (i * 73) % canvas.width,
+  y: (i * 47) % canvas.height,
+  r: 70 + (i % 4) * 28,
+  speedX: 8 + (i % 5) * 3,
+  speedY: (i % 2 === 0 ? 1 : -1) * (2 + (i % 3)),
+  alpha: 0.04 + (i % 3) * 0.02,
+}));
 
 function startGame() {
   currentState = GAME_STATE.PLAYING;
@@ -118,38 +147,163 @@ function update(dt) {
     }
   }
 
+  // Drift fog particles across the village
+  for (const fog of fogParticles) {
+    fog.x += fog.speedX * dt;
+    fog.y += fog.speedY * dt;
+    if (fog.x - fog.r > canvas.width) fog.x = -fog.r;
+    if (fog.y - fog.r > canvas.height) fog.y = -fog.r;
+    if (fog.y + fog.r < 0) fog.y = canvas.height + fog.r;
+  }
+
   healthValue.textContent = Math.ceil(player.health);
   batteryValue.textContent = Math.ceil(player.battery);
 }
 
+function drawRoads() {
+  // Main horizontal & vertical dirt crossroads
+  ctx.fillStyle = "#1d1b1a";
+  ctx.fillRect(0, 232, canvas.width, 76);
+  ctx.fillRect(442, 0, 76, canvas.height);
+
+  // Subtle road ruts and worn edges
+  ctx.strokeStyle = "#292522";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, 244);
+  ctx.lineTo(canvas.width, 244);
+  ctx.moveTo(0, 296);
+  ctx.lineTo(canvas.width, 296);
+  ctx.moveTo(454, 0);
+  ctx.lineTo(454, canvas.height);
+  ctx.moveTo(506, 0);
+  ctx.lineTo(506, canvas.height);
+  ctx.stroke();
+
+  // Scattered stones along the road
+  ctx.fillStyle = "#2e2a27";
+  const stones = [
+    [120, 260], [210, 285], [340, 252], [560, 275], [780, 258],
+    [470, 90], [492, 170], [468, 360], [495, 445],
+  ];
+  for (const [sx, sy] of stones) {
+    ctx.beginPath();
+    ctx.arc(sx, sy, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawHouses() {
+  for (const h of houses) {
+    // Ground shadow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+    ctx.fillRect(h.x + 8, h.y + 8, h.w, h.h);
+
+    // Base walls
+    ctx.fillStyle = h.wallColor;
+    ctx.fillRect(h.x, h.y, h.w, h.h);
+
+    // Weathered roof
+    ctx.fillStyle = h.roofColor;
+    ctx.fillRect(h.x - 4, h.y - 4, h.w + 8, h.h * 0.62);
+    ctx.strokeStyle = "#3b2e33";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(h.x - 4, h.y - 4, h.w + 8, h.h * 0.62);
+
+    // Dark doorway
+    ctx.fillStyle = "#09080a";
+    ctx.fillRect(h.x + h.w / 2 - 11, h.y + h.h - 24, 22, 24);
+
+    // Windows (boarded or broken)
+    const winY = h.y + h.h - 26;
+    ctx.fillStyle = "#0d0c10";
+    ctx.fillRect(h.x + 16, winY, 18, 14);
+    ctx.fillRect(h.x + h.w - 34, winY, 18, 14);
+
+    if (h.boarded) {
+      ctx.strokeStyle = "#4b3b2f";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(h.x + 14, winY + 2);
+      ctx.lineTo(h.x + 36, winY + 12);
+      ctx.moveTo(h.x + h.w - 36, winY + 12);
+      ctx.lineTo(h.x + h.w - 14, winY + 2);
+      ctx.stroke();
+    }
+  }
+}
+
+function drawFences() {
+  for (const f of fences) {
+    const posts = 5;
+    const dx = (f.x2 - f.x1) / (posts - 1);
+    const dy = (f.y2 - f.y1) / (posts - 1);
+
+    // Rails (skip broken segment)
+    ctx.strokeStyle = "#3f332b";
+    ctx.lineWidth = 3;
+    for (let i = 0; i < posts - 1; i++) {
+      if (i === f.brokenIndex) continue;
+      ctx.beginPath();
+      ctx.moveTo(f.x1 + dx * i, f.y1 + dy * i - 6);
+      ctx.lineTo(f.x1 + dx * (i + 1), f.y1 + dy * (i + 1) - 6);
+      ctx.stroke();
+    }
+
+    // Fence posts
+    ctx.fillStyle = "#4d3e34";
+    for (let i = 0; i < posts; i++) {
+      const px = f.x1 + dx * i;
+      const py = f.y1 + dy * i;
+      const tilt = i === f.brokenIndex ? 3 : 0;
+      ctx.fillRect(px - 2 + tilt, py - 12, 5, 14);
+    }
+  }
+}
+
+function drawTrees() {
+  for (const t of trees) {
+    // Shadow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.4)";
+    ctx.beginPath();
+    ctx.arc(t.x + 6, t.y + 6, t.r, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Outer dark canopy
+    ctx.fillStyle = "#141d17";
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Inner canopy layer
+    ctx.fillStyle = "#1b271f";
+    ctx.beginPath();
+    ctx.arc(t.x - 4, t.y - 4, t.r * 0.65, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawFog() {
+  for (const fog of fogParticles) {
+    const grad = ctx.createRadialGradient(fog.x, fog.y, 4, fog.x, fog.y, fog.r);
+    grad.addColorStop(0, `rgba(175, 185, 195, ${fog.alpha})`);
+    grad.addColorStop(1, "rgba(175, 185, 195, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(fog.x, fog.y, fog.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 function render() {
   // Ground
-  ctx.fillStyle = "#121318";
+  ctx.fillStyle = "#101412";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Subtle ground grid
-  ctx.strokeStyle = "#191b22";
-  ctx.lineWidth = 1;
-  for (let x = 0; x < canvas.width; x += 48) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, canvas.height);
-    ctx.stroke();
-  }
-  for (let y = 0; y < canvas.height; y += 48) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(canvas.width, y);
-    ctx.stroke();
-  }
-
-  // Placeholder village structures
-  for (const prop of props) {
-    ctx.fillStyle = "#221f24";
-    ctx.fillRect(prop.x, prop.y, prop.w, prop.h);
-    ctx.strokeStyle = "#3a3238";
-    ctx.strokeRect(prop.x, prop.y, prop.w, prop.h);
-  }
+  drawRoads();
+  drawFences();
+  drawHouses();
+  drawTrees();
 
   // Player
   ctx.save();
@@ -162,6 +316,9 @@ function render() {
   ctx.fillStyle = "#7a1820";
   ctx.fillRect(6, -3, 10, 6);
   ctx.restore();
+
+  // Drifting fog
+  drawFog();
 
   // Darkness & flashlight overlay
   ctx.save();
