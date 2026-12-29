@@ -138,6 +138,21 @@ const medicines = [
   { x: 480, y: 78, name: "First-Aid Pouch", collected: false },
 ];
 
+// Safe resting areas that rapidly restore stamina
+const safeAreas = [
+  { x: 480, y: 270, r: 58, name: "Crossroads Lantern" },
+  { x: 370, y: 350, r: 46, name: "Pond Clearing" },
+];
+
+// Stamina recovery items placed across the jungle
+const staminaItems = [
+  { x: 140, y: 205, name: "Water Flask", amount: 45, collected: false },
+  { x: 825, y: 290, name: "Energy Tonic", amount: 50, collected: false },
+  { x: 560, y: 460, name: "Herbal Brew", amount: 45, collected: false },
+];
+
+let wasInSafeArea = false;
+
 function showToast(message) {
   toastEl.textContent = message;
   toastEl.classList.remove("hidden");
@@ -164,6 +179,8 @@ function startGame() {
   player.stamina = player.maxStamina;
   player.flashlightOn = true;
   medicines.forEach((m) => { m.collected = false; });
+  staminaItems.forEach((s) => { s.collected = false; });
+  wasInSafeArea = false;
   updateMedicineHUD();
   toastTimer = 0;
   toastEl.classList.add("hidden");
@@ -295,9 +312,25 @@ function update(dt) {
   const speedNow = Math.hypot(player.vx, player.vy);
   player.isMoving = speedNow > 12;
 
-  // Stamina drain when moving/sprinting, regeneration when resting
+  // Check if player is inside a safe resting area
+  let inSafeArea = false;
+  for (const area of safeAreas) {
+    if (Math.hypot(player.x - area.x, player.y - area.y) <= area.r) {
+      inSafeArea = true;
+      if (!wasInSafeArea) {
+        showToast(`Resting at ${area.name} — Stamina recovering fast!`);
+      }
+      break;
+    }
+  }
+  wasInSafeArea = inSafeArea;
+
+  // Stamina drain when moving/sprinting, rapid recovery in safe areas
   if (wantsSprint && player.isMoving) {
     player.stamina = Math.max(0, player.stamina - 24 * dt);
+  } else if (inSafeArea) {
+    const recovery = player.isMoving ? 22 : 42;
+    player.stamina = Math.min(player.maxStamina, player.stamina + recovery * dt);
   } else if (player.isMoving) {
     player.stamina = Math.max(0, player.stamina - 4 * dt);
   } else {
@@ -334,6 +367,16 @@ function update(dt) {
       } else {
         showToast(`Collected ${med.name}! (${count}/${medicines.length})`);
       }
+    }
+  }
+
+  // Check proximity stamina recovery item collection
+  for (const item of staminaItems) {
+    if (item.collected) continue;
+    if (Math.hypot(player.x - item.x, player.y - item.y) < player.radius + 18) {
+      item.collected = true;
+      player.stamina = Math.min(player.maxStamina, player.stamina + item.amount);
+      showToast(`Collected ${item.name}! +${item.amount} Stamina`);
     }
   }
 
@@ -715,6 +758,66 @@ function drawMedicines() {
   }
 }
 
+function drawSafeAreas() {
+  const pulse = 0.5 + 0.5 * Math.sin(worldTime * 3);
+  for (const area of safeAreas) {
+    const glow = ctx.createRadialGradient(area.x, area.y, 6, area.x, area.y, area.r);
+    glow.addColorStop(0, `rgba(235, 185, 85, ${0.18 + pulse * 0.08})`);
+    glow.addColorStop(1, "rgba(235, 185, 85, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(area.x, area.y, area.r, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Dashed safe-zone ring
+    ctx.save();
+    ctx.strokeStyle = "rgba(235, 185, 85, 0.32)";
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.arc(area.x, area.y, area.r - 4, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Small lantern post at center
+    ctx.fillStyle = "#3a2e25";
+    ctx.fillRect(area.x - 3, area.y - 3, 6, 6);
+    ctx.fillStyle = "#ffd67a";
+    ctx.beginPath();
+    ctx.arc(area.x, area.y, 3 + pulse * 1, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawStaminaItems() {
+  const pulse = 0.5 + 0.5 * Math.sin(worldTime * 5);
+  for (const item of staminaItems) {
+    if (item.collected) continue;
+
+    // Warm amber aura
+    const aura = ctx.createRadialGradient(item.x, item.y, 2, item.x, item.y, 20 + pulse * 5);
+    aura.addColorStop(0, "rgba(235, 185, 65, 0.35)");
+    aura.addColorStop(1, "rgba(235, 185, 65, 0)");
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(item.x, item.y, 20 + pulse * 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Flask / tonic bottle sprite
+    ctx.fillStyle = "#e6b43c";
+    ctx.beginPath();
+    ctx.arc(item.x, item.y + 2, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#c9b392";
+    ctx.fillRect(item.x - 2.5, item.y - 8, 5, 5);
+    ctx.strokeStyle = "#4d3917";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(item.x, item.y + 2, 7, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+}
+
 function render() {
   // Base jungle floor
   ctx.fillStyle = "#101812";
@@ -722,9 +825,11 @@ function render() {
 
   drawJungleTerrain();
   drawRoads();
+  drawSafeAreas();
   drawFences();
   drawHouses();
   drawMedicines();
+  drawStaminaItems();
   drawTrees();
 
   // Player character sprite with walking animation
