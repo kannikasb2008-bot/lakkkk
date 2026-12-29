@@ -12,7 +12,11 @@
 
     <div id="hud" class="hidden">
       <div class="hud-item">Level: <span id="level-value">1</span></div>
-      <div class="hud-item">Health: <span id="health-value">100</span>%</div>
+      <div class="hud-item health-hud">
+        <span>Health:</span>
+        <div class="health-bar"><div id="health-fill" class="health-fill"></div></div>
+        <span id="health-value">100</span>%
+      </div>
       <div class="hud-item stamina-hud">
         <span>Stamina:</span>
         <div class="stamina-bar"><div id="stamina-fill" class="stamina-fill"></div></div>
@@ -64,6 +68,14 @@
     <div id="pause-screen" class="overlay hidden">
       <h2>PAUSED</h2>
       <button id="resume-btn">Resume</button>
+    </div>
+
+    <div id="game-over-screen" class="overlay menu-bg hidden">
+      <div class="menu-panel">
+        <h2 class="gameover-title">YOU PERISHED</h2>
+        <p class="tagline">The cursed village claimed another soul.</p>
+        <button id="retry-btn" class="primary-btn">Try Again</button>
+      </div>
     </div>
   </div>
 

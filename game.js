@@ -4,14 +4,17 @@ const ctx = canvas.getContext("2d");
 const startScreen = document.getElementById("start-screen");
 const instructionsScreen = document.getElementById("instructions-screen");
 const pauseScreen = document.getElementById("pause-screen");
+const gameOverScreen = document.getElementById("game-over-screen");
 const hud = document.getElementById("hud");
 const startBtn = document.getElementById("start-btn");
 const instructionsBtn = document.getElementById("instructions-btn");
 const backBtn = document.getElementById("back-btn");
 const resumeBtn = document.getElementById("resume-btn");
+const retryBtn = document.getElementById("retry-btn");
 const levelButtons = document.querySelectorAll(".level-btn");
 const levelValue = document.getElementById("level-value");
 const healthValue = document.getElementById("health-value");
+const healthFill = document.getElementById("health-fill");
 const staminaValue = document.getElementById("stamina-value");
 const staminaFill = document.getElementById("stamina-fill");
 const batteryValue = document.getElementById("battery-value");
@@ -30,7 +33,10 @@ const GAME_STATE = {
   MENU: "menu",
   PLAYING: "playing",
   PAUSED: "paused",
+  GAME_OVER: "gameover",
 };
+
+let damageFlash = 0;
 
 let currentState = GAME_STATE.MENU;
 let lastTime = 0;
@@ -182,6 +188,7 @@ function startGame() {
   startScreen.classList.add("hidden");
   instructionsScreen.classList.add("hidden");
   pauseScreen.classList.add("hidden");
+  gameOverScreen.classList.add("hidden");
   hud.classList.remove("hidden");
   player.x = canvas.width / 2;
   player.y = canvas.height / 2;
@@ -191,6 +198,7 @@ function startGame() {
   player.health = 100;
   player.stamina = player.maxStamina;
   player.flashlightOn = true;
+  damageFlash = 0;
   medicines.forEach((m) => { m.collected = false; });
   staminaItems.forEach((s) => { s.collected = false; });
   wasInSafeArea = false;
@@ -217,6 +225,7 @@ function togglePause() {
 
 startBtn.addEventListener("click", startGame);
 resumeBtn.addEventListener("click", togglePause);
+retryBtn.addEventListener("click", startGame);
 
 instructionsBtn.addEventListener("click", () => {
   startScreen.classList.add("hidden");
@@ -366,15 +375,26 @@ function update(dt) {
   let activeAccel = player.accel;
   if (hazard === "mud") {
     speedMult = 0.58;
+    if (player.isMoving) {
+      player.health = Math.max(0, player.health - 2.5 * dt);
+      damageFlash = Math.min(0.28, damageFlash + dt * 0.8);
+    }
   } else if (hazard === "slippery") {
     speedMult = 1.08;
     activeAccel = 2.6;
+    if (Math.hypot(player.vx, player.vy) > player.speed * 0.9) {
+      player.health = Math.max(0, player.health - 4 * dt);
+      damageFlash = Math.min(0.32, damageFlash + dt);
+    }
   } else if (hazard === "swamp") {
     speedMult = 0.45;
-    player.health = Math.max(0, player.health - 7 * dt);
+    player.health = Math.max(0, player.health - 9 * dt);
+    damageFlash = Math.min(0.45, damageFlash + dt * 1.6);
     if (player.isMoving) {
       player.stamina = Math.max(0, player.stamina - 10 * dt);
     }
+  } else {
+    damageFlash = Math.max(0, damageFlash - dt * 1.4);
   }
 
   const wantsSprint = keys.has("shift") && (dx !== 0 || dy !== 0) && player.stamina > 1;
@@ -490,12 +510,20 @@ function update(dt) {
     if (fog.y + fog.r < 0) fog.y = canvas.height + fog.r;
   }
 
-  healthValue.textContent = Math.ceil(player.health);
+  const healthPct = Math.ceil(player.health);
+  healthValue.textContent = healthPct;
+  healthFill.style.width = `${healthPct}%`;
+  healthFill.classList.toggle("low", healthPct < 30);
   const staminaPct = Math.ceil(player.stamina);
   staminaValue.textContent = staminaPct;
   staminaFill.style.width = `${staminaPct}%`;
   staminaFill.classList.toggle("low", staminaPct < 25);
   batteryValue.textContent = Math.ceil(player.battery);
+
+  if (player.health <= 0 && currentState === GAME_STATE.PLAYING) {
+    currentState = GAME_STATE.GAME_OVER;
+    gameOverScreen.classList.remove("hidden");
+  }
 }
 
 function drawRoads() {
@@ -989,6 +1017,14 @@ function render() {
 
   ctx.fill("evenodd");
   ctx.restore();
+
+  // Subtle red damage vignette when taking hazard damage
+  if (damageFlash > 0) {
+    ctx.save();
+    ctx.fillStyle = `rgba(170, 20, 28, ${damageFlash * 0.45})`;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.restore();
+  }
 }
 
 function gameLoop(timestamp) {
