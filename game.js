@@ -112,6 +112,19 @@ const mudPatches = [
   { x: 560, y: 200, rx: 30, ry: 13 },
 ];
 
+// Dangerous terrain: slippery surfaces & swamp zones
+const slipperyZones = [
+  { x: 480, y: 155, rx: 42, ry: 22 },
+  { x: 250, y: 270, rx: 46, ry: 22 },
+];
+
+const swampZones = [
+  { x: 685, y: 270, rx: 52, ry: 26 },
+  { x: 195, y: 455, rx: 48, ry: 22 },
+];
+
+let lastHazard = null;
+
 const rocks = [
   { x: 275, y: 95, r: 12 },
   { x: 292, y: 103, r: 8 },
@@ -181,6 +194,7 @@ function startGame() {
   medicines.forEach((m) => { m.collected = false; });
   staminaItems.forEach((s) => { s.collected = false; });
   wasInSafeArea = false;
+  lastHazard = null;
   updateMedicineHUD();
   toastTimer = 0;
   toastEl.classList.add("hidden");
@@ -269,6 +283,25 @@ function collidesWithVillage(nx, ny, radius) {
   return false;
 }
 
+function inEllipse(px, py, zone) {
+  const dx = (px - zone.x) / zone.rx;
+  const dy = (py - zone.y) / zone.ry;
+  return dx * dx + dy * dy <= 1;
+}
+
+function getTerrainEffect(px, py) {
+  for (const s of swampZones) {
+    if (inEllipse(px, py, s)) return "swamp";
+  }
+  for (const sl of slipperyZones) {
+    if (inEllipse(px, py, sl)) return "slippery";
+  }
+  for (const m of mudPatches) {
+    if (inEllipse(px, py, m)) return "mud";
+  }
+  return null;
+}
+
 function update(dt) {
   let dx = 0;
   let dy = 0;
@@ -284,13 +317,36 @@ function update(dt) {
     dy /= length;
   }
 
-  const wantsSprint = keys.has("shift") && (dx !== 0 || dy !== 0) && player.stamina > 1;
-  const moveSpeed = wantsSprint ? player.sprintSpeed : player.speed;
+  const hazard = getTerrainEffect(player.x, player.y);
+  if (hazard !== lastHazard) {
+    lastHazard = hazard;
+    if (hazard === "mud") showToast("Muddy path — movement slowed!");
+    if (hazard === "slippery") showToast("Slippery surface — watch your footing!");
+    if (hazard === "swamp") showToast("Swamp zone — sinking & losing health!");
+  }
 
-  // Smooth acceleration & deceleration
+  let speedMult = 1;
+  let activeAccel = player.accel;
+  if (hazard === "mud") {
+    speedMult = 0.58;
+  } else if (hazard === "slippery") {
+    speedMult = 1.08;
+    activeAccel = 2.6;
+  } else if (hazard === "swamp") {
+    speedMult = 0.45;
+    player.health = Math.max(0, player.health - 7 * dt);
+    if (player.isMoving) {
+      player.stamina = Math.max(0, player.stamina - 10 * dt);
+    }
+  }
+
+  const wantsSprint = keys.has("shift") && (dx !== 0 || dy !== 0) && player.stamina > 1;
+  const moveSpeed = (wantsSprint ? player.sprintSpeed : player.speed) * speedMult;
+
+  // Smooth acceleration & deceleration (reduced traction on slippery surfaces)
   const targetVx = dx * moveSpeed;
   const targetVy = dy * moveSpeed;
-  const blend = Math.min(1, player.accel * dt);
+  const blend = Math.min(1, activeAccel * dt);
   player.vx += (targetVx - player.vx) * blend;
   player.vy += (targetVy - player.vy) * blend;
 
@@ -673,6 +729,47 @@ function drawJungleTerrain() {
     ctx.beginPath();
     ctx.ellipse(m.x - 4, m.y + 2, m.rx * 0.58, m.ry * 0.52, -0.1, 0, Math.PI * 2);
     ctx.fill();
+  }
+
+  // Slippery surfaces (slick wet stone sheen)
+  for (const sl of slipperyZones) {
+    ctx.fillStyle = "rgba(110, 145, 165, 0.34)";
+    ctx.beginPath();
+    ctx.ellipse(sl.x, sl.y, sl.rx, sl.ry, -0.08, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "rgba(180, 215, 235, 0.32)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(sl.x - sl.rx * 0.5, sl.y - 4);
+    ctx.lineTo(sl.x + sl.rx * 0.3, sl.y - 8);
+    ctx.moveTo(sl.x - sl.rx * 0.2, sl.y + 6);
+    ctx.lineTo(sl.x + sl.rx * 0.45, sl.y + 2);
+    ctx.stroke();
+  }
+
+  // Swamp zones (murky toxic bog with rising bubbles)
+  for (const sw of swampZones) {
+    ctx.fillStyle = "#1c2b1a";
+    ctx.beginPath();
+    ctx.ellipse(sw.x, sw.y, sw.rx + 4, sw.ry + 4, 0.05, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#263f22";
+    ctx.beginPath();
+    ctx.ellipse(sw.x, sw.y, sw.rx, sw.ry, 0.05, 0, Math.PI * 2);
+    ctx.fill();
+
+    for (let i = 0; i < 3; i++) {
+      const t = (worldTime * 0.9 + i * 0.33) % 1;
+      const bx = sw.x + (i - 1) * (sw.rx * 0.45);
+      const by = sw.y + (i % 2 === 0 ? -5 : 6);
+      ctx.strokeStyle = `rgba(120, 200, 100, ${(1 - t) * 0.55})`;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(bx, by, 2 + t * 5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
   }
 
   // Jungle water pond with shoreline and animated ripples
