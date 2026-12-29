@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cursed Village</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="gameCanvas" width="960" height="540"></canvas>
+
+    <div id="hud" class="hidden">
+      <div class="hud-item">Health: <span id="health-value">100</span>%</div>
+      <div class="hud-item">Flashlight: <span id="battery-value">100</span>%</div>
+    </div>
+
+    <div id="start-screen" class="overlay">
+      <h1>CURSED VILLAGE</h1>
+      <p class="subtitle">Phase 1: Project Setup</p>
+      <p class="controls">Move: <strong>WASD</strong> or <strong>Arrow Keys</strong> &bull; Flashlight: <strong>F</strong> &bull; Pause: <strong>ESC</strong></p>
+      <button id="start-btn">Enter the Village</button>
+    </div>
+
+    <div id="pause-screen" class="overlay hidden">
+      <h2>PAUSED</h2>
+      <button id="resume-btn">Resume</button>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

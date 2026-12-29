@@ -1,0 +1,117 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background-color: #070709;
+  color: #d8d4cf;
+  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  overflow: hidden;
+  user-select: none;
+}
+
+#game-container {
+  position: relative;
+  width: 960px;
+  height: 540px;
+  border: 2px solid #241c20;
+  box-shadow: 0 0 45px rgba(0, 0, 0, 0.95), 0 0 18px rgba(120, 15, 25, 0.25);
+  background-color: #0b0b0e;
+}
+
+#gameCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+#hud {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  display: flex;
+  gap: 18px;
+  font-size: 14px;
+  letter-spacing: 0.5px;
+  color: #cfc8c2;
+  text-shadow: 0 1px 3px #000;
+  pointer-events: none;
+}
+
+.hud-item {
+  background: rgba(10, 10, 14, 0.72);
+  border: 1px solid #2c2226;
+  padding: 6px 12px;
+  border-radius: 4px;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, rgba(16, 12, 16, 0.85), rgba(5, 5, 7, 0.96));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+  padding: 24px;
+}
+
+.overlay h1 {
+  font-size: 48px;
+  letter-spacing: 6px;
+  color: #a81c24;
+  text-shadow: 0 0 16px rgba(168, 28, 36, 0.55);
+}
+
+.overlay h2 {
+  font-size: 32px;
+  letter-spacing: 4px;
+  color: #d8d4cf;
+}
+
+.subtitle {
+  font-size: 14px;
+  color: #8b8380;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+
+.controls {
+  font-size: 14px;
+  color: #b4aba6;
+  margin-top: 6px;
+}
+
+button {
+  margin-top: 12px;
+  padding: 12px 28px;
+  font-size: 16px;
+  letter-spacing: 1px;
+  color: #e6dfd9;
+  background-color: #5c1218;
+  border: 1px solid #8a232b;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.1s ease;
+}
+
+button:hover {
+  background-color: #7a1820;
+}
+
+button:active {
+  transform: scale(0.98);
+}
+
+.hidden {
+  display: none !important;
+}
